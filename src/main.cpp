@@ -3013,6 +3013,12 @@ static void Layout() {
     g_urlFrame = { x, top, right, top + barH + grow };
     int in = S(4), fmtW = S(58), bh = barH - 2 * in, dlW = bh + S(6);
     mv(btn(IDC_DOWNLOAD), right - in - dlW, top + in, dlW, bh);
+    {   // Round its right side to follow the pill's end, so its corners don't poke past the curve.
+        HRGN rg = CreateRoundRectRgn(0, 0, dlW + 1, bh + 1, bh, bh), sq = CreateRectRgn(0, 0, dlW / 2, bh);
+        CombineRgn(rg, rg, sq, RGN_OR);
+        DeleteObject(sq);
+        SetWindowRgn(btn(IDC_DOWNLOAD), rg, TRUE);
+    }
     int fr = right - in - dlW - S(4);  // the format chip's right edge
     if (IsWindowVisible(btn(IDC_PAUSE))) {  // while yt-dlp runs
         mv(btn(IDC_PAUSE), fr - dlW, top + in, dlW, bh);
