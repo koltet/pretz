@@ -44,7 +44,7 @@ enum {
     IDM_SELALL = 400, IDM_RELOAD, IDM_UP, IDM_DOWN,
 };
 enum { WM_APP_SEL = WM_APP + 1, WM_APP_DLLINE, WM_APP_DLDONE, WM_APP_TOOLS, WM_APP_ART, WM_APP_DLINFO, WM_APP_ARTIST, WM_APP_UPDATE };
-static const wchar_t kVersionTag[] = L"v1.0.1";  // must equal the release tag, or Check for updates keeps offering it
+static const wchar_t kVersionTag[] = L"v1.0.2";  // must equal the release tag, or Check for updates keeps offering it
 
 // AMOLED: true black surfaces, a barely lifted inspector card, one warm accent.
 static const COLORREF C_BG = RGB(0, 0, 0), C_LIST = RGB(0, 0, 0), C_FIELD = RGB(20, 20, 23), C_CARD = RGB(13, 13, 15),
