@@ -43,7 +43,8 @@ enum {
     IDC_LIST = 200, IDC_EDIT0 = 300,
     IDM_SELALL = 400, IDM_RELOAD, IDM_UP, IDM_DOWN,
 };
-enum { WM_APP_SEL = WM_APP + 1, WM_APP_DLLINE, WM_APP_DLDONE, WM_APP_TOOLS, WM_APP_ART, WM_APP_DLINFO, WM_APP_ARTIST };
+enum { WM_APP_SEL = WM_APP + 1, WM_APP_DLLINE, WM_APP_DLDONE, WM_APP_TOOLS, WM_APP_ART, WM_APP_DLINFO, WM_APP_ARTIST, WM_APP_UPDATE };
+static const wchar_t kVersionTag[] = L"v1.0.0";  // must equal the release tag, or Check for updates keeps offering it
 
 // AMOLED: true black surfaces, a barely lifted inspector card, one warm accent.
 static const COLORREF C_BG = RGB(0, 0, 0), C_LIST = RGB(0, 0, 0), C_FIELD = RGB(20, 20, 23), C_CARD = RGB(13, 13, 15),
@@ -1137,7 +1138,9 @@ static bool Prompt(const wchar_t* title, const wchar_t* hint, std::wstring& text
 // arguments. Shown in the prompt's window class; PromptProc forwards chip clicks (IDs 60+) to SettingsChip.
 static int s_art;
 static bool s_crop, s_rename;
-static HWND s_chip[3];
+static HWND s_chip[3], s_updBtn;
+static bool g_updating, g_relaunch;
+static void CheckForUpdates();
 static const int kArtSizes[] = { 0, 256, 512, 800, 1200, kArtMax };
 
 static void SettingsChipText() {
@@ -1196,9 +1199,11 @@ static void ShowSettings() {
     int by = cr.bottom - pad - S(32);
     MoveWindow(cancel, cr.right - pad - S(100), by, S(100), S(32), FALSE);
     MoveWindow(ok, cr.right - pad - S(208), by, S(100), S(32), FALSE);
+    s_updBtn = MakeButton(g_promptWnd, g_updating ? L"Checking\x2026" : L"Check for updates", 65, BTN_FILLED);
+    MoveWindow(s_updBtn, pad, by, S(170), S(32), FALSE);
     for (HWND c : small) SendMessageW(c, WM_SETFONT, (WPARAM)g_fontSmall, 0);
     for (HWND c : big) SendMessageW(c, WM_SETFONT, (WPARAM)g_font, 0);
-    for (HWND c : { g_promptEdit, ok, cancel, s_chip[0], s_chip[1], s_chip[2] }) SendMessageW(c, WM_SETFONT, (WPARAM)g_font, 0);
+    for (HWND c : { g_promptEdit, ok, cancel, s_chip[0], s_chip[1], s_chip[2], s_updBtn }) SendMessageW(c, WM_SETFONT, (WPARAM)g_font, 0);
     SettingsChipText();
     EnableWindow(g_wnd, FALSE);
     ShowWindow(g_promptWnd, SW_SHOW);
@@ -1223,7 +1228,7 @@ static void ShowSettings() {
     }
     EnableWindow(g_wnd, TRUE);
     DestroyWindow(g_promptWnd);
-    g_promptWnd = nullptr;
+    g_promptWnd = s_updBtn = nullptr;
     SetForegroundWindow(g_wnd);
 }
 
@@ -1232,6 +1237,7 @@ static LRESULT CALLBACK PromptProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_COMMAND:
         if (LOWORD(w) == IDOK || LOWORD(w) == IDCANCEL) g_promptResult = LOWORD(w);
         else if (LOWORD(w) >= 60 && LOWORD(w) < 64) SettingsChip(LOWORD(w) - 60);
+        else if (LOWORD(w) == 65) CheckForUpdates();
         return 0;
     case WM_CLOSE: g_promptResult = IDCANCEL; return 0;
     case WM_DRAWITEM: DrawButtonItem((const DRAWITEMSTRUCT*)l); return TRUE;
@@ -1921,6 +1927,91 @@ static bool CurlGet(const std::wstring& args, const wchar_t* tmpName, Bytes& out
     bool ok = RunHidden(cmd, code) && code == 0 && ReadWholeFile(tmp, out) && !out.empty();
     DeleteFileW(tmp.c_str());
     return ok;
+}
+
+// Check for updates (Settings): reads the latest tag from where github.com/koltet/pretz/releases/latest
+// redirects (no JSON), and if it isn't ours downloads that release's pretz.exe beside ours as <exe>.new;
+// WM_APP_UPDATE (lParam = new std::wstring tag, "" = failed) asks and swaps it in. Through curl.exe like the rest.
+static std::wstring SelfPath() {
+    wchar_t b[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, b, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(b, n) : std::wstring();
+}
+
+static DWORD WINAPI UpdateThread(void*) {
+    std::wstring* tag = new std::wstring;
+    Bytes head;
+    if (CurlGet(L"-I \"https://github.com/koltet/pretz/releases/latest\"", L"update-head.txt", head)) {
+        std::string s(head.begin(), head.end());
+        for (char& c : s) if (c >= 'A' && c <= 'Z') c += 32;
+        size_t at = s.find("\nlocation:");
+        size_t t = at == std::string::npos ? at : s.find("/releases/tag/", at);
+        if (t != std::string::npos && t < s.find('\n', at + 1)) {
+            std::string orig(head.begin(), head.end());  // the tag as written (case kept)
+            for (size_t i = t + 14; i < orig.size() && (isalnum((unsigned char)orig[i]) || orig[i] == '.' || orig[i] == '_' || orig[i] == '-'); i++)
+                *tag += (wchar_t)orig[i];
+        }
+    }
+    if (!tag->empty() && *tag != kVersionTag) {
+        std::wstring part = SelfPath() + L".new";
+        std::wstring url = L"https://github.com/koltet/pretz/releases/download/" + *tag + L"/pretz.exe";
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        bool ok = !part.empty() && Fetch(url.c_str(), part, (L"Pretz " + *tag).c_str()) &&
+                  GetFileAttributesExW(part.c_str(), GetFileExInfoStandard, &fa) && (fa.nFileSizeLow || fa.nFileSizeHigh);
+        if (!ok) { DeleteFileW(part.c_str()); tag->clear(); }
+    }
+    if (!PostMessageW(g_wnd, WM_APP_UPDATE, 0, (LPARAM)tag)) delete tag;
+    return 0;
+}
+
+static void CheckForUpdates() {
+    if (g_updating) return;
+    HANDLE th = CreateThread(nullptr, 0, UpdateThread, nullptr, 0, nullptr);
+    if (!th) return;
+    CloseHandle(th);
+    g_updating = true;
+    SetStatus(L"Checking for updates\x2026");
+    if (s_updBtn) { SetWindowTextW(s_updBtn, L"Checking\x2026"); InvalidateRect(s_updBtn, nullptr, FALSE); }
+}
+
+static void OnUpdateChecked(std::wstring* tagp) {
+    std::wstring tag = *tagp;
+    delete tagp;
+    g_updating = false;
+    if (s_updBtn) { SetWindowTextW(s_updBtn, L"Check for updates"); InvalidateRect(s_updBtn, nullptr, FALSE); }
+    HWND owner = g_promptWnd ? g_promptWnd : g_wnd;
+    std::wstring exe = SelfPath(), fresh = exe + L".new", old = exe + L".old";
+    if (tag.empty()) {
+        SetStatus(L"Couldn't check for updates.");
+        MessageBoxW(owner, L"Couldn't check for updates. Check your internet connection and try again.", L"Pretzel", MB_ICONWARNING);
+        return;
+    }
+    if (tag == kVersionTag) {
+        SetStatus(L"Pretzel is up to date.");
+        MessageBoxW(owner, (std::wstring(L"Pretzel is up to date (") + kVersionTag + L").").c_str(), L"Pretzel", MB_ICONINFORMATION);
+        return;
+    }
+    SetStatus(L"Pretz " + tag + L" is ready.");
+    std::wstring q = L"Pretz " + tag + L" is ready (you have " + kVersionTag + L").\nRestart Pretzel now to update?";
+    if (MessageBoxW(owner, q.c_str(), L"Pretzel", MB_YESNO | MB_ICONQUESTION) != IDYES) {
+        DeleteFileW(fresh.c_str());
+        return;
+    }
+    DeleteFileW(old.c_str());
+    if (!MoveFileExW(exe.c_str(), old.c_str(), 0)) {  // a running exe can be renamed, not overwritten
+        DeleteFileW(fresh.c_str());
+        MessageBoxW(owner, L"Couldn't update: Pretzel's folder isn't writable.", L"Pretzel", MB_ICONWARNING);
+    } else if (!MoveFileExW(fresh.c_str(), exe.c_str(), 0)) {
+        MoveFileExW(old.c_str(), exe.c_str(), 0);
+        DeleteFileW(fresh.c_str());
+        MessageBoxW(owner, L"Couldn't update: the new version couldn't be put in place.", L"Pretzel", MB_ICONWARNING);
+    } else {
+        // The new exe is in place either way; it's started after the message loop if closing goes ahead
+        // (WM_CLOSE can still be cancelled for a download or unsaved edits: then it runs next time).
+        g_relaunch = true;
+        if (g_promptWnd) g_promptResult = IDCANCEL;
+        PostMessageW(g_wnd, WM_CLOSE, 0, 0);
+    }
 }
 
 // POSTs to YouTube Music's own API (as its web player does). fields: the request's JSON members.
@@ -3654,6 +3745,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_APP_ARTIST: OnArtistMsg(w, l); return 0;
     case WM_APP_DLINFO: OnDlInfo((std::wstring*)l); return 0;
     case WM_APP_ART: OnArtMsg(w, l); return 0;
+    case WM_APP_UPDATE: OnUpdateChecked((std::wstring*)l); return 0;
     case WM_APP_TOOLS: {
         std::wstring* s = (std::wstring*)l;
         if (w == 0) {
@@ -3702,7 +3794,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_CLOSE:
         if (g_dlProc && MessageBoxW(h, L"Stop the download and close?\n\nThe songs already downloaded are kept.", L"Pretzel",
-                                    MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return 0;
+                                    MB_OKCANCEL | MB_ICONQUESTION) != IDOK) { g_relaunch = false; return 0; }
         // Finish the songs already there now (tags, names); without the rest of the lookup.
         g_closing = true;
         if (g_dlProc) {
@@ -3713,7 +3805,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         if (g_dlFinishing) { g_artStop = true; FinishDownload(); }
         g_closing = false;
-        if (!ConfirmDiscard(L"closing")) return 0;
+        if (!ConfirmDiscard(L"closing")) { g_relaunch = false; return 0; }
         DestroyWindow(h);
         return 0;
     case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -3793,6 +3885,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     return SelfTest();
 #endif
     InitializeCriticalSection(&g_dlLock);
+    DeleteFileW((SelfPath() + L".old").c_str());  // left by the last update (OnUpdateChecked)
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES | ICC_TAB_CLASSES };
     InitCommonControlsEx(&icc);
     typedef int(WINAPI * PrefMode)(int);
@@ -3842,6 +3935,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         if (IsDialogMessageW(g_wnd, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+    }
+    if (g_relaunch) {  // Check for updates put a new exe in place
+        std::wstring cmd = L"\"" + SelfPath() + L"\"";
+        STARTUPINFOW si = { sizeof(si) };
+        PROCESS_INFORMATION pi;
+        if (CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            CloseHandle(pi.hProcess);
+            CloseHandle(pi.hThread);
+        }
     }
     return (int)msg.wParam;
 }
