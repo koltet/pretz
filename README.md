@@ -31,13 +31,13 @@ winget install MartinStorsjo.LLVM-MinGW.UCRT
 Then build:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1        # -> build/pretzel.exe
+powershell -ExecutionPolicy Bypass -File .\build.ps1        # -> build/pretz.exe
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -test  # build and run the self-checks
 ```
 
 ## Data
 
-Settings are stored in `%APPDATA%\Pretzel\settings.txt` (plain UTF-8 text); downloaded tools in `%LOCALAPPDATA%\Pretzel\tools`.
+Settings are stored in `%APPDATA%\Pretz\settings.txt` (plain UTF-8 text); downloaded tools in `%LOCALAPPDATA%\Pretz\tools`.
 
 ## Privacy
 

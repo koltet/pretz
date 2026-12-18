@@ -1,4 +1,4 @@
-// Pretzel tag engine: reads and writes ID3v2.3/2.4 (MP3), FLAC, Ogg Opus/Vorbis and MP4 (M4A) tags.
+// Pretz tag engine: reads and writes ID3v2.3/2.4 (MP3), FLAC, Ogg Opus/Vorbis and MP4 (M4A) tags.
 // Only the fields named in a write's mask are touched; every other frame/comment/atom is kept byte for byte.
 // Writes happen in place when the new tag fits the old space (padding), otherwise through a temp file
 // that ReplaceFileW swaps in (keeps the original's creation time and attributes).
@@ -226,7 +226,7 @@ static std::wstring LastErrorText(DWORD e = GetLastError()) {
 }
 
 // The temp file lives beside the original (same volume), then ReplaceFileW swaps it in.
-static std::wstring TempPathFor(const std::wstring& path) { return path + L".pretzel-tmp"; }
+static std::wstring TempPathFor(const std::wstring& path) { return path + L".pretz-tmp"; }
 static bool CommitTemp(const std::wstring& path, const std::wstring& tmp, std::wstring& err) {
     if (ReplaceFileW(path.c_str(), tmp.c_str(), nullptr, REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr)) return true;
     err = L"couldn't replace the file: " + LastErrorText();
@@ -238,7 +238,7 @@ static bool CommitTemp(const std::wstring& path, const std::wstring& tmp, std::w
 // Vorbis comments (FLAC and Ogg)
 
 struct VComments {
-    std::string vendor = "Pretzel";
+    std::string vendor = "Pretz";
     std::vector<std::string> items;  // "KEY=value", UTF-8
 };
 
@@ -732,7 +732,7 @@ static bool WriteFlac(const std::wstring& path, const Tags& tags, unsigned mask,
     auto pushVc = [&](const Bytes* old) {
         VComments vc;
         if (old) ParseVComments(old->data(), old->size(), vc);
-        else vc.vendor = "Pretzel";
+        else vc.vendor = "Pretz";
         ApplyVComments(vc, tags, mask);
         out.push_back({ 4, BuildVComments(vc) });
         if (coverOp == COVER_SET && cover && !cover->data.empty()) out.push_back({ 6, BuildPictureBody(*cover) });

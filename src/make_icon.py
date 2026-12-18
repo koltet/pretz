@@ -1,4 +1,4 @@
-# Pretzel icon: one rope in a single flat colour; where a strand passes over another, a small gap is cut
+# Pretz icon: one rope in a single flat colour; where a strand passes over another, a small gap is cut
 # out of the strand below. Writes a PNG-in-ICO plus previews.
 import math, struct, zlib, sys
 
@@ -34,7 +34,7 @@ def seg_dist(px, py, a, b):
     x, y = a[0] + t*dx - px, a[1] + t*dy - py
     return math.sqrt(x*x + y*y)
 
-COLOR = (246, 216, 128)  # Pretzel's accent (soft butter yellow)
+COLOR = (246, 216, 128)  # Pretz's accent (soft butter yellow)
 
 def solid(px, py, G):
     """True where the single-colour mark is filled. A strand passing over another is cut out of the one

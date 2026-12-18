@@ -1,4 +1,4 @@
-// Pretzel: a tiny, fast bulk music tag editor for Windows, built to work with yt-dlp.
+// Pretz: a tiny, fast bulk music tag editor for Windows, built to work with yt-dlp.
 // Raw Win32 + WIC, no frameworks, single translation unit (tags.h holds the tag engine).
 #ifndef UNICODE
 #define UNICODE
@@ -134,14 +134,16 @@ static bool ReadWholeFile(const std::wstring& p, Bytes& out, size_t cap = 64u <<
 static std::wstring AppDataDir(int csidl) {
     wchar_t buf[MAX_PATH];
     if (FAILED(SHGetFolderPathW(nullptr, csidl, nullptr, 0, buf))) return L".";
-    std::wstring d = std::wstring(buf) + L"\\Pretzel";
+    std::wstring d = std::wstring(buf) + L"\\Pretz";
+    // Renamed from Pretzel (2026-12): move the old folder (settings, downloaded tools) over once.
+    if (GetFileAttributesW(d.c_str()) == INVALID_FILE_ATTRIBUTES) MoveFileExW((std::wstring(buf) + L"\\Pretzel").c_str(), d.c_str(), 0);
     CreateDirectoryW(d.c_str(), nullptr);
     return d;
 }
 static std::wstring InfoDir() {
     wchar_t t[MAX_PATH];
     GetTempPathW(MAX_PATH, t);
-    std::wstring d = std::wstring(t) + L"Pretzel";
+    std::wstring d = std::wstring(t) + L"Pretz";
     CreateDirectoryW(d.c_str(), nullptr);
     return d;
 }
@@ -152,7 +154,7 @@ static std::wstring ToolsDir() {
 }
 
 // ---------------------------------------------------------------------------
-// Settings (%APPDATA%\Pretzel\settings.txt, UTF-8 key=value lines)
+// Settings (%APPDATA%\Pretz\settings.txt, UTF-8 key=value lines)
 
 static void LoadSettings() {
     g_settingsPath = AppDataDir(CSIDL_APPDATA) + L"\\settings.txt";
@@ -1091,7 +1093,7 @@ static bool Prompt(const wchar_t* title, const wchar_t* hint, std::wstring& text
     GetWindowRect(g_wnd, &wr);
     int w = S(560), h = S(200);
     int x = (wr.left + wr.right - w) / 2, y = wr.top + S(120);
-    g_promptWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, L"PretzelPrompt", title,
+    g_promptWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, L"PretzPrompt", title,
                                   WS_POPUP | WS_CAPTION | WS_SYSMENU, x, y, w, h, g_wnd, nullptr, g_inst, nullptr);
     BOOL dark = TRUE;
     DwmSetWindowAttribute(g_promptWnd, 20, &dark, sizeof(dark));
@@ -1166,7 +1168,7 @@ static void ShowSettings() {
     GetWindowRect(g_wnd, &wr);
     int w = S(600), h = S(366);
     int x = (wr.left + wr.right - w) / 2, y = wr.top + S(90);
-    g_promptWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, L"PretzelPrompt", L"Settings",
+    g_promptWnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT, L"PretzPrompt", L"Settings",
                                   WS_POPUP | WS_CAPTION | WS_SYSMENU, x, y, w, h, g_wnd, nullptr, g_inst, nullptr);
     BOOL dark = TRUE;
     DwmSetWindowAttribute(g_promptWnd, 20, &dark, sizeof(dark));
@@ -1280,7 +1282,7 @@ static bool ConfirmDiscard(const wchar_t* what) {
     int n = DirtyCount();
     if (!n) return true;
     std::wstring msg = std::to_wstring(n) + L" file" + (n == 1 ? L" has" : L"s have") + L" unsaved changes. Save them before " + what + L"?";
-    int r = MessageBoxW(g_wnd, msg.c_str(), L"Pretzel", MB_YESNOCANCEL | MB_ICONQUESTION);
+    int r = MessageBoxW(g_wnd, msg.c_str(), L"Pretz", MB_YESNOCANCEL | MB_ICONQUESTION);
     if (r == IDCANCEL) return false;
     if (r == IDYES) {
         extern void SaveAll();
@@ -1306,7 +1308,7 @@ static void LoadFolder(const std::wstring& dir) {
     std::wstring s = L"Loaded " + Count(g_tracks.size(), L"file") + L" from " + dir;
     if (skipped) s += L"  \x00B7  skipped " + std::to_wstring(skipped) + L" .webm (can't hold tags; download with an audio format)";
     SetStatus(s);
-    std::wstring title = L"Pretzel \x2014 " + FileName(dir);
+    std::wstring title = L"Pretz \x2014 " + FileName(dir);
     SetWindowTextW(g_wnd, title.c_str());
 }
 
@@ -1374,7 +1376,7 @@ void SaveAll() {
     SetStatus(L"Saved " + std::to_wstring(ok) + L" file" + (ok == 1 ? L"" : L"s") + (nfail ? L", " + std::to_wstring(nfail) + L" failed" : L"") + L".");
     if (nfail) {
         if (nfail > 12) fails += L"\x2026" L"and " + std::to_wstring(nfail - 12) + L" more";
-        MessageBoxW(g_wnd, (L"Some files couldn't be saved:\n\n" + fails).c_str(), L"Pretzel", MB_ICONWARNING);
+        MessageBoxW(g_wnd, (L"Some files couldn't be saved:\n\n" + fails).c_str(), L"Pretz", MB_ICONWARNING);
     }
 }
 
@@ -1504,7 +1506,7 @@ static void DoRemove() {
     int dirty = 0;
     for (int i : sel) dirty += IsDirty(g_tracks[i]);
     if (dirty && MessageBoxW(g_wnd, (std::to_wstring(dirty) + L" of these have unsaved changes. Remove them from the list anyway?").c_str(),
-                             L"Pretzel", MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
+                             L"Pretz", MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
         return;
     std::vector<char> gone(g_tracks.size(), 0);
     for (int i : sel) gone[i] = 1;
@@ -1734,7 +1736,7 @@ static bool Fetch(const wchar_t* url, const std::wstring& to, const wchar_t* lab
     return code == 0;
 }
 
-// Fetches yt-dlp.exe and/or ffmpeg (yt-dlp's own Windows builds) into %LOCALAPPDATA%\Pretzel\tools.
+// Fetches yt-dlp.exe and/or ffmpeg (yt-dlp's own Windows builds) into %LOCALAPPDATA%\Pretz\tools.
 static void DeleteTree(const std::wstring& dir) {
     SHFILEOPSTRUCTW op = {};
     std::wstring dbl = dir + L'\0';
@@ -1983,28 +1985,28 @@ static void OnUpdateChecked(std::wstring* tagp) {
     std::wstring exe = SelfPath(), fresh = exe + L".new", old = exe + L".old";
     if (tag.empty()) {
         SetStatus(L"Couldn't check for updates.");
-        MessageBoxW(owner, L"Couldn't check for updates. Check your internet connection and try again.", L"Pretzel", MB_ICONWARNING);
+        MessageBoxW(owner, L"Couldn't check for updates. Check your internet connection and try again.", L"Pretz", MB_ICONWARNING);
         return;
     }
     if (tag == kVersionTag) {
-        SetStatus(L"Pretzel is up to date.");
-        MessageBoxW(owner, (std::wstring(L"Pretzel is up to date (") + kVersionTag + L").").c_str(), L"Pretzel", MB_ICONINFORMATION);
+        SetStatus(L"Pretz is up to date.");
+        MessageBoxW(owner, (std::wstring(L"Pretz is up to date (") + kVersionTag + L").").c_str(), L"Pretz", MB_ICONINFORMATION);
         return;
     }
     SetStatus(L"Pretz " + tag + L" is ready.");
-    std::wstring q = L"Pretz " + tag + L" is ready (you have " + kVersionTag + L").\nRestart Pretzel now to update?";
-    if (MessageBoxW(owner, q.c_str(), L"Pretzel", MB_YESNO | MB_ICONQUESTION) != IDYES) {
+    std::wstring q = L"Pretz " + tag + L" is ready (you have " + kVersionTag + L").\nRestart Pretz now to update?";
+    if (MessageBoxW(owner, q.c_str(), L"Pretz", MB_YESNO | MB_ICONQUESTION) != IDYES) {
         DeleteFileW(fresh.c_str());
         return;
     }
     DeleteFileW(old.c_str());
     if (!MoveFileExW(exe.c_str(), old.c_str(), 0)) {  // a running exe can be renamed, not overwritten
         DeleteFileW(fresh.c_str());
-        MessageBoxW(owner, L"Couldn't update: Pretzel's folder isn't writable.", L"Pretzel", MB_ICONWARNING);
+        MessageBoxW(owner, L"Couldn't update: Pretz's folder isn't writable.", L"Pretz", MB_ICONWARNING);
     } else if (!MoveFileExW(fresh.c_str(), exe.c_str(), 0)) {
         MoveFileExW(old.c_str(), exe.c_str(), 0);
         DeleteFileW(fresh.c_str());
-        MessageBoxW(owner, L"Couldn't update: the new version couldn't be put in place.", L"Pretzel", MB_ICONWARNING);
+        MessageBoxW(owner, L"Couldn't update: the new version couldn't be put in place.", L"Pretz", MB_ICONWARNING);
     } else {
         // The new exe is in place either way; it's started after the message loop if closing goes ahead
         // (WM_CLOSE can still be cancelled for a download or unsaved edits: then it runs next time).
@@ -2195,7 +2197,7 @@ static void SetButtonText(int id, const wchar_t* t) {
 }
 
 // ---------------------------------------------------------------------------
-// YouTube Music artist links: yt-dlp would fetch the channel's videos, so Pretzel reads the artist's page itself and
+// YouTube Music artist links: yt-dlp would fetch the channel's videos, so Pretz reads the artist's page itself and
 // gives yt-dlp one link per song.
 
 static bool g_expanding;             // reading artist pages before a download
@@ -2576,7 +2578,7 @@ static void TogglePause() {
 
 static void StartDownload() {
     if (g_dlProc) {
-        if (MessageBoxW(g_wnd, L"Stop the download?", L"Pretzel", MB_OKCANCEL | MB_ICONQUESTION) == IDOK) {
+        if (MessageBoxW(g_wnd, L"Stop the download?", L"Pretz", MB_OKCANCEL | MB_ICONQUESTION) == IDOK) {
             if (!g_dlProc) return;  // it finished while the question was up
             // ffmpeg may be a child of yt-dlp; kill the whole tree.
             g_dlStopped = true;
@@ -2599,16 +2601,16 @@ static void StartDownload() {
     if (yt.empty() || ff.empty()) {
         std::wstring need = yt.empty() && ff.empty() ? L"yt-dlp and ffmpeg" : yt.empty() ? L"yt-dlp" : L"ffmpeg";
         std::wstring msg = L"Downloading needs " + need + L", which " + (yt.empty() && ff.empty() ? L"aren't" : L"isn't") +
-                           L" installed.\n\nPretzel can fetch the official builds from GitHub into\n" + ToolsDir() +
+                           L" installed.\n\nPretz can fetch the official builds from GitHub into\n" + ToolsDir() +
                            L"\n(ffmpeg is about 200 MB). Download now?";
-        if (MessageBoxW(g_wnd, msg.c_str(), L"Pretzel", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
+        if (MessageBoxW(g_wnd, msg.c_str(), L"Pretz", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
         g_toolsBusy = true;
         SetButtonText(IDC_DOWNLOAD, L"Setting up\x2026");
         CloseHandle(CreateThread(nullptr, 0, ToolsThread, (void*)(INT_PTR)((yt.empty() ? 1 : 0) | (ff.empty() ? 2 : 0)), 0, nullptr));
         return;
     }
     if (!g_ytSwitchTried && !_wcsicmp(yt.c_str(), (ToolsDir() + L"\\yt-dlp.exe").c_str())) {
-        // Pretzel's own one-file yt-dlp from before: swap it for the faster-starting folder build, once.
+        // Pretz's own one-file yt-dlp from before: swap it for the faster-starting folder build, once.
         g_ytSwitchTried = true;
         g_toolsBusy = true;
         SetButtonText(IDC_DOWNLOAD, L"Setting up\x2026");
@@ -2650,7 +2652,7 @@ static void OnArtistMsg(WPARAM w, LPARAM l) {
     if (g_expandStop) SetStatus(L"Stopped. Nothing was downloaded.");
     else if (!x->err.empty()) {
         SetStatus(L"Nothing was downloaded.");
-        MessageBoxW(g_wnd, x->err.c_str(), L"Pretzel", MB_ICONWARNING);
+        MessageBoxW(g_wnd, x->err.c_str(), L"Pretz", MB_ICONWARNING);
     } else {
         g_dlCredits = x->credits;
         LaunchDownload(x->sources, x->links);
@@ -2876,7 +2878,7 @@ static void OnDlDone(DWORD code) {
     if (g_dlStopped) DeleteLeftovers(g_dlCurrent, true);
     std::vector<std::wstring> now, fresh;
     ListAudioIn(g_dlDest, now);
-    for (auto& p : now)  // only files with Pretzel's mark: others may have come from elsewhere meanwhile
+    for (auto& p : now)  // only files with Pretz's mark: others may have come from elsewhere meanwhile
         if ((g_dlCustomNames || IsDlName(p)) && !std::binary_search(g_dlBefore.begin(), g_dlBefore.end(), Lower(p))) fresh.push_back(p);
     if (!g_folder.empty() && _wcsicmp(g_folder.c_str(), g_dlDest.c_str()) && g_tracks.empty()) g_folder = g_dlDest;
     AddDownloaded(fresh);
@@ -2918,7 +2920,7 @@ static std::vector<std::wstring> AskReplace(const std::vector<int>& added) {
     std::wstring msg = (n == 1 ? std::wstring(L"This song is") : std::to_wstring(n) + L" of these songs are") + L" already in the folder:\n" + names +
                        (n == 1 ? L"\n\nReplace it with the new download?" : L"\n\nReplace all of them with the new downloads?") +
                        L"\n\nYes deletes the old " + (n == 1 ? L"file" : L"files") + L" for good. No keeps both.";
-    if (MessageBoxW(g_wnd, msg.c_str(), L"Pretzel", MB_YESNO | MB_ICONQUESTION) != IDYES) taken.clear();
+    if (MessageBoxW(g_wnd, msg.c_str(), L"Pretz", MB_YESNO | MB_ICONQUESTION) != IDYES) taken.clear();
     return taken;
 }
 
@@ -3006,7 +3008,7 @@ static void FinishDownload() {
     } else {
         SetStatus(g_dlCode ? L"yt-dlp failed (exit code " + std::to_wstring(g_dlCode) + L")." : L"yt-dlp finished, but no new files appeared (already downloaded?).");
     }
-    if (!errors.empty() && !g_closing) MessageBoxW(g_wnd, (L"yt-dlp reported:\n\n" + errors).c_str(), L"Pretzel", MB_ICONWARNING);
+    if (!errors.empty() && !g_closing) MessageBoxW(g_wnd, (L"yt-dlp reported:\n\n" + errors).c_str(), L"Pretz", MB_ICONWARNING);
 }
 
 // ---------------------------------------------------------------------------
@@ -3219,7 +3221,7 @@ static void Paint(HDC dc, const RECT& clip) {
     RECT lg = { g_urlFrame.left + S(16), g_urlFrame.top, g_urlFrame.left + S(40), g_urlFrame.top + ph };
     DrawGlyph(dc, 0xE71B, lg, focus == g_url ? C_ACCENT : C_DIM, g_fontIcon, DT_LEFT | DT_VCENTER);
     // Header: the folder as the page title, its parent as the subtitle.
-    std::wstring name = g_folder.empty() ? L"Pretzel" : FileName(g_folder);
+    std::wstring name = g_folder.empty() ? L"Pretz" : FileName(g_folder);
     if (name.empty()) name = g_folder;
     std::wstring sub = g_folder.empty() ? L"Open a folder, drop music here, or paste a YouTube link above" : DirOf(g_folder);
     RECT hr = { g_headRect.left, g_headRect.top, g_headRect.right, g_headRect.top + S(34) };
@@ -3758,7 +3760,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 StartDownload();
             } else {
                 SetStatus(*s);
-                MessageBoxW(h, (*s + L"\n\nCheck your connection, or install them yourself:\n  winget install yt-dlp.yt-dlp").c_str(), L"Pretzel", MB_ICONWARNING);
+                MessageBoxW(h, (*s + L"\n\nCheck your connection, or install them yourself:\n  winget install yt-dlp.yt-dlp").c_str(), L"Pretz", MB_ICONWARNING);
             }
         }
         delete s;
@@ -3793,7 +3795,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_CLOSE:
-        if (g_dlProc && MessageBoxW(h, L"Stop the download and close?\n\nThe songs already downloaded are kept.", L"Pretzel",
+        if (g_dlProc && MessageBoxW(h, L"Stop the download and close?\n\nThe songs already downloaded are kept.", L"Pretz",
                                     MB_OKCANCEL | MB_ICONQUESTION) != IDOK) { g_relaunch = false; return 0; }
         // Finish the songs already there now (tags, names); without the rest of the lookup.
         g_closing = true;
@@ -3873,7 +3875,7 @@ static bool HandleKey(MSG& msg) {
     return false;
 }
 
-#ifdef PRETZEL_SELFTEST
+#ifdef PRETZ_SELFTEST
 #include "selftest.h"
 #endif
 
@@ -3881,7 +3883,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     g_inst = inst;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&g_wic));
-#ifdef PRETZEL_SELFTEST
+#ifdef PRETZ_SELFTEST
     return SelfTest();
 #endif
     InitializeCriticalSection(&g_dlLock);
@@ -3902,14 +3904,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
     wc.hbrBackground = g_brBg;
-    wc.lpszClassName = L"Pretzel";
+    wc.lpszClassName = L"Pretz";
     RegisterClassExW(&wc);
     wc.lpfnWndProc = PromptProc;
-    wc.lpszClassName = L"PretzelPrompt";
+    wc.lpszClassName = L"PretzPrompt";
     RegisterClassExW(&wc);
 
     g_dpi = GetDpiForSystem();
-    HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, L"Pretzel", L"Pretzel", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
+    HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, L"Pretz", L"Pretz", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
                              CW_USEDEFAULT, S(1320), S(800), nullptr, nullptr, inst, nullptr);
     BOOL dark = TRUE;
     DwmSetWindowAttribute(h, 20, &dark, sizeof(dark));

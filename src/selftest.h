@@ -1,6 +1,6 @@
 // Self-check (build.ps1 -test): writes synthetic MP3/FLAC/Ogg Opus/M4A files, tags them a few times
 // (in place and with rewrites, with and without covers) and checks tags read back and audio bytes survive.
-// Set PRETZEL_TESTDIR to keep the files (for checking them with another tagger).
+// Set PRETZ_TESTDIR to keep the files (for checking them with another tagger).
 #include <stdio.h>
 
 static int g_fails;
@@ -116,7 +116,7 @@ static void TestMp3V23(const std::wstring& dir) {
     PutFile(p, file);
     Tags r; bool has;
     CHECK(ReadTags(p.c_str(), FMT_MP3, r, has, nullptr));
-    CHECK(r.v[F_TITLE] == L"Hi" && r.v[F_YEAR] == L"1999");  // TCON (genre) is left alone: Pretzel has no genre field
+    CHECK(r.v[F_TITLE] == L"Hi" && r.v[F_YEAR] == L"1999");  // TCON (genre) is left alone: Pretz has no genre field
     r.v[F_ARTIST] = L"\x00C5sa";
     r.v[F_YEAR] = L"2001";
     std::wstring err;
@@ -390,10 +390,10 @@ static void TestHelpers() {
     CHECK(Base64Decode(Base64Encode(raw).c_str(), Base64Encode(raw).size()) == raw);
 }
 
-// Re-tags copies of real files listed (one per line) in PRETZEL_TESTFILES and checks the audio after the tag is unchanged.
+// Re-tags copies of real files listed (one per line) in PRETZ_TESTFILES and checks the audio after the tag is unchanged.
 static void TestRealFiles(const std::wstring& dir) {
     wchar_t list[4096];
-    if (!GetEnvironmentVariableW(L"PRETZEL_TESTFILES", list, 4096)) return;
+    if (!GetEnvironmentVariableW(L"PRETZ_TESTFILES", list, 4096)) return;
     std::wstring all = list;
     size_t s = 0;
     int k = 0;
@@ -411,7 +411,7 @@ static void TestRealFiles(const std::wstring& dir) {
         fprintf(g_log, "  real %ls: title='%ls' artist='%ls' cover=%d (%u bytes)\n", FileName(src).c_str(),
                 before.v[F_TITLE].c_str(), before.v[F_ARTIST].c_str(), has, (unsigned)cov.data.size());
         Tags t = before;
-        t.v[F_ALBUMARTIST] = L"Pretzel Test \x00E9";
+        t.v[F_ALBUMARTIST] = L"Pretz Test \x00E9";
         t.v[F_TITLE] += L" (edited)";
         std::wstring err;
         CHECK(WriteTags(p, fmt, t, (1u << F_ALBUMARTIST) | (1u << F_TITLE), COVER_KEEP, nullptr, err));
@@ -431,7 +431,7 @@ static void TestRealFiles(const std::wstring& dir) {
 static int SelfTest() {
     wchar_t keep[MAX_PATH] = {};
     std::wstring dir;
-    if (GetEnvironmentVariableW(L"PRETZEL_TESTDIR", keep, MAX_PATH)) dir = keep;
+    if (GetEnvironmentVariableW(L"PRETZ_TESTDIR", keep, MAX_PATH)) dir = keep;
     else dir = InfoDir() + L"\\selftest";
     CreateDirectoryW(dir.c_str(), nullptr);
     g_log = _wfopen((dir + L"\\log.txt").c_str(), L"w");
