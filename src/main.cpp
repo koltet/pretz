@@ -1089,22 +1089,20 @@ static HWND MakeButton(HWND parent, const wchar_t* text, int id, int look = BTN_
 }
 
 // Ctrl+Backspace in a text box (an edit control would type U+007F, a box): deletes the selection, or the
-// word before the caret with the spaces after it; a run of punctuation counts as a word. At the start of a
-// line of the link box it joins the line to the one above.
+// word before the caret with the spaces after it. A word is anything between spaces, punctuation included.
+// At the start of a line of the link box it joins the line to the one above.
 static void DeleteWord(HWND edit) {
     DWORD a = 0, b = 0;
     SendMessageW(edit, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
     if (a == b) {
         std::wstring t(GetWindowTextLengthW(edit) + 1, L'\0');
         t.resize(GetWindowTextW(edit, &t[0], (int)t.size()));
-        auto word = [](wchar_t c) { return c >= 0x80 || c == '_' || c == '\'' || (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z'); };
         auto space = [](wchar_t c) { return c == ' ' || c == '\r' || c == '\n'; };
         if (a > t.size()) a = (DWORD)t.size();
         if (a && t[a - 1] == '\n') a -= a > 1 && t[a - 2] == '\r' ? 2 : 1;
         else {
             while (a && t[a - 1] == ' ') a--;
-            if (a && !space(t[a - 1]))
-                for (bool kind = word(t[a - 1]); a && !space(t[a - 1]) && word(t[a - 1]) == kind;) a--;
+            while (a && !space(t[a - 1])) a--;
         }
         if (a == b) return;
         SendMessageW(edit, EM_SETSEL, a, b);

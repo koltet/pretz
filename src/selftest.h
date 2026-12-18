@@ -434,9 +434,9 @@ static void TestDeleteWord() {
     CHECK(e);
     struct { const wchar_t* text; int a, b; const wchar_t* left; } c[] = {
         { L"daft punk", 9, 9, L"daft " }, { L"daft punk  ", 11, 11, L"daft " }, { L"daft punk", 7, 7, L"daft nk" },
-        { L"daft", 0, 0, L"daft" }, { L"", 0, 0, L"" }, { L"don't", 5, 5, L"" }, { L"a.b", 3, 3, L"a." },
+        { L"daft", 0, 0, L"daft" }, { L"", 0, 0, L"" }, { L"don't", 5, 5, L"" }, { L"x a.b-c", 7, 7, L"x " }, { L"a (x)", 5, 5, L"a " },
         { L"sigur r\x00F3s", 9, 9, L"sigur " }, { L"daft punk", 1, 7, L"dnk" },
-        { L"one\r\ntwo", 8, 8, L"one\r\n" }, { L"one\r\ntwo", 5, 5, L"onetwo" }, { L"one\r\n  ", 7, 7, L"one\r\n" },
+        { L"one\r\nhttps://a.b/c?d=e", 22, 22, L"one\r\n" }, { L"one\r\ntwo", 5, 5, L"onetwo" }, { L"one\r\n  ", 7, 7, L"one\r\n" },
     };
     for (auto& t : c) {
         SetWindowTextW(e, t.text);
